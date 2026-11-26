@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Evaluation Suite — Pytest-Style LLM Quality Gate</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-violet-500 to-fuchsia-500 flex items-center justify-center font-bold text-lg text-white shadow-lg shadow-violet-500/20">
+          E
+        </div>
+        <div>
+          <span class="font-bold text-lg text-slate-100 tracking-tight">RAG Evaluation Suite</span>
+          <span class="hidden sm:inline-block ml-2 px-2 py-0.5 text-xs font-semibold rounded bg-violet-500/10 text-violet-300 border border-violet-500/20">
+            Pytest CI Assertions
+          </span>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4 text-xs sm:text-sm">
+        <span id="judge-badge" class="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-mono">
+          Judge: Checking...
+        </span>
+        <a href="/docs" target="_blank" class="text-slate-400 hover:text-violet-400 transition-colors">API Docs</a>
+        <a href="https://github.com/jayshreeganesh/rag-eval-suite" target="_blank" class="text-slate-400 hover:text-slate-100 transition-colors">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Mode Switcher & Action Bar -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-900 border border-slate-800 rounded-2xl p-4">
+      <div class="flex space-x-2">
+        <button id="btn-mode-single" onclick="switchMode('single')" class="px-4 py-2 text-sm font-semibold rounded-xl bg-violet-600 text-white shadow">
+          Single RAG Trace Lab
+        </button>
+        <button id="btn-mode-suite" onclick="switchMode('suite')" class="px-4 py-2 text-sm font-semibold rounded-xl text-slate-400 hover:text-slate-200 bg-slate-800/60">
+          Regression Suite Runner (6 Cases)
+        </button>
+      </div>
+
+      <button onclick="runPresetRegression()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-fuchsia-600 hover:from-violet-400 hover:to-fuchsia-500 text-white font-semibold text-sm shadow-lg shadow-violet-500/25 transition-all">
+        Run Full 6-Case CI Benchmark
+      </button>
+    </div>
+
+    <!-- SINGLE CASE LAB -->
+    <div id="view-single" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left: Inputs + Thresholds (6 cols) -->
+      <div class="lg:col-span-6 space-y-5">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">RAG Trace Input</h2>
+            <span class="text-xs text-slate-400">Load Preset Scenario:</span>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button onclick="loadPreset(0)" class="px-2.5 py-1 text-xs rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300">Grounded Pass</button>
+            <button onclick="loadPreset(1)" class="px-2.5 py-1 text-xs rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300">Hallucination Trap</button>
+            <button onclick="loadPreset(2)" class="px-2.5 py-1 text-xs rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300">Retriever Miss</button>
+            <button onclick="loadPreset(3)" class="px-2.5 py-1 text-xs rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300">Ranking Noise</button>
+            <button onclick="loadPreset(4)" class="px-2.5 py-1 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">Safe Abstention</button>
+            <button onclick="loadPreset(5)" class="px-2.5 py-1 text-xs rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300">Off-Topic Drift</button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">User Question</label>
+            <input id="in-question" type="text" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:ring-2 focus:ring-violet-500 focus:outline-none" />
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label class="block text-xs font-semibold text-slate-400 uppercase">Retrieved Context Chunks (1 chunk per line / --- separated)</label>
+            </div>
+            <textarea id="in-contexts" rows="5" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs font-mono text-slate-200 focus:ring-2 focus:ring-violet-500 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Actual RAG Answer (LLM Output)</label>
+            <textarea id="in-actual" rows="3" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-100 focus:ring-2 focus:ring-violet-500 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Expected Reference Truth (For Context Recall)</label>
+            <textarea id="in-expected" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-sm text-slate-300 focus:ring-2 focus:ring-violet-500 focus:outline-none"></textarea>
+          </div>
+
+          <!-- Threshold Sliders -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-800 text-xs">
+            <div>
+              <label class="text-slate-400 flex justify-between"><span>Min Faithful</span><span id="lbl-faith" class="text-violet-400 font-mono">0.75</span></label>
+              <input id="th-faith" type="range" min="0" max="1" step="0.05" value="0.75" oninput="document.getElementById('lbl-faith').innerText=this.value" class="w-full accent-violet-500">
+            </div>
+            <div>
+              <label class="text-slate-400 flex justify-between"><span>Max Halluc.</span><span id="lbl-halluc" class="text-rose-400 font-mono">0.25</span></label>
+              <input id="th-halluc" type="range" min="0" max="1" step="0.05" value="0.25" oninput="document.getElementById('lbl-halluc').innerText=this.value" class="w-full accent-rose-500">
+            </div>
+            <div>
+              <label class="text-slate-400 flex justify-between"><span>Min Recall</span><span id="lbl-recall" class="text-emerald-400 font-mono">0.70</span></label>
+              <input id="th-recall" type="range" min="0" max="1" step="0.05" value="0.70" oninput="document.getElementById('lbl-recall').innerText=this.value" class="w-full accent-emerald-500">
+            </div>
+            <div>
+              <label class="text-slate-400 flex justify-between"><span>Min Prec.</span><span id="lbl-prec" class="text-sky-400 font-mono">0.50</span></label>
+              <input id="th-prec" type="range" min="0" max="1" step="0.05" value="0.50" oninput="document.getElementById('lbl-prec').innerText=this.value" class="w-full accent-sky-500">
+            </div>
+          </div>
+
+          <button onclick="evaluateSingleCase()" class="w-full py-3 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-sm transition-all">
+            Evaluate Trace & Assert Gates
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Scorecard + Claim Inspector (6 cols) -->
+      <div class="lg:col-span-6 space-y-5">
+
+        <!-- Pass/Fail Verdict Banner -->
+        <div id="verdict-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex items-center justify-between">
+          <div>
+            <div class="text-xs text-slate-400 uppercase font-semibold">Pytest Assertion Gate</div>
+            <div id="res-diagnosis" class="text-lg font-bold text-slate-100 mt-1">Select a scenario and click Evaluate</div>
+            <div id="res-mode" class="text-xs font-mono text-slate-500 mt-1">--</div>
+          </div>
+          <div id="res-badge" class="px-4 py-2 rounded-xl text-sm font-extrabold font-mono bg-slate-800 text-slate-400">
+            PENDING
+          </div>
+        </div>
+
+        <!-- 5 Core Metric Gauges -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Faithfulness</div>
+            <div id="m-faith" class="text-xl font-bold text-emerald-400 mt-1 font-mono">--</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Hallucination</div>
+            <div id="m-halluc" class="text-xl font-bold text-rose-400 mt-1 font-mono">--</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Ctx Recall</div>
+            <div id="m-recall" class="text-xl font-bold text-cyan-400 mt-1 font-mono">--</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Precision@K</div>
+            <div id="m-prec" class="text-xl font-bold text-amber-400 mt-1 font-mono">--</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 col-span-2 sm:col-span-1">
+            <div class="text-[11px] text-slate-400 uppercase font-semibold">Relevance</div>
+            <div id="m-rel" class="text-xl font-bold text-violet-400 mt-1 font-mono">--</div>
+          </div>
+        </div>
+
+        <!-- Claim-by-Claim Grounding Breakdown -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">Claim-Level NLI Grounding Audit</h2>
+            <span id="res-score" class="text-xs font-mono text-violet-400 font-bold">Composite: -- / 100</span>
+          </div>
+          <div id="claims-list" class="space-y-2.5 max-h-64 overflow-y-auto text-xs">
+            <div class="text-slate-500 py-4 text-center">Atomic claims from Actual RAG Answer will appear here with grounding verdicts.</div>
+          </div>
+        </div>
+
+        <!-- Ready-to-Copy Pytest Code Snippet -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-2">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Generated Pytest Code</h2>
+            <button onclick="copyPytestCode()" class="text-xs text-violet-400 hover:text-violet-300 font-semibold">Copy Pytest</button>
+          </div>
+          <pre id="pytest-snippet" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-[11px] font-mono text-emerald-300 overflow-x-auto"></pre>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- SUITE RUNNER VIEW -->
+    <div id="view-suite" class="hidden space-y-5">
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
+          <div class="text-xs text-slate-400 uppercase font-semibold">CI Pass Rate</div>
+          <div id="s-passrate" class="text-2xl font-bold text-violet-400 mt-1">--%</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Passed / Total</div>
+          <div id="s-counts" class="text-2xl font-bold text-slate-100 mt-1">-- / --</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Avg Faithfulness</div>
+          <div id="s-faith" class="text-2xl font-bold text-emerald-400 mt-1">--</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Avg Hallucination</div>
+          <div id="s-halluc" class="text-2xl font-bold text-rose-400 mt-1">--</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 text-center">
+          <div class="text-xs text-slate-400 uppercase font-semibold">Avg Context Recall</div>
+          <div id="s-recall" class="text-2xl font-bold text-cyan-400 mt-1">--</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+        <table class="w-full text-left text-xs sm:text-sm">
+          <thead class="bg-slate-800/80 text-slate-300 uppercase text-xs">
+            <tr>
+              <th class="p-3.5">Test Case</th>
+              <th class="p-3.5">Status</th>
+              <th class="p-3.5">Faithful</th>
+              <th class="p-3.5">Halluc.</th>
+              <th class="p-3.5">Recall</th>
+              <th class="p-3.5">Prec@K</th>
+              <th class="p-3.5">Root-Cause Diagnosis</th>
+            </tr>
+          </thead>
+          <tbody id="suite-tbody" class="divide-y divide-slate-800"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
+    RAG Evaluation Suite • Project 7 • Faithfulness • Hallucination • Recall • Precision@K • Pytest CI Assertions
+  </footer>
+
+  <script>
+    let presets = [];
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        const [hRes, pRes] = await Promise.all([fetch('/health'), fetch('/api/v1/presets')]);
+        const h = await hRes.json();
+        presets = await pRes.json();
+        document.getElementById('judge-badge').innerText = h.llm_judge_enabled
+          ? 'Judge: Hybrid Gemini + NLI'
+          : 'Judge: Deterministic NLI';
+        if (presets.length > 0) {
+          loadPreset(0);
+          await evaluateSingleCase();
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    });
+
+    function switchMode(mode) {
+      document.getElementById('view-single').classList.toggle('hidden', mode !== 'single');
+      document.getElementById('view-suite').classList.toggle('hidden', mode !== 'suite');
+      document.getElementById('btn-mode-single').className = mode === 'single'
+        ? 'px-4 py-2 text-sm font-semibold rounded-xl bg-violet-600 text-white shadow'
+        : 'px-4 py-2 text-sm font-semibold rounded-xl text-slate-400 hover:text-slate-200 bg-slate-800/60';
+      document.getElementById('btn-mode-suite').className = mode === 'suite'
+        ? 'px-4 py-2 text-sm font-semibold rounded-xl bg-violet-600 text-white shadow'
+        : 'px-4 py-2 text-sm font-semibold rounded-xl text-slate-400 hover:text-slate-200 bg-slate-800/60';
+    }
+
+    function loadPreset(idx) {
+      const p = presets[idx];
+      if (!p) return;
+      document.getElementById('in-question').value = p.question;
+      document.getElementById('in-contexts').value = p.retrieved_contexts.join('\n---\n');
+      document.getElementById('in-actual').value = p.actual_output;
+      document.getElementById('in-expected').value = p.expected_output || '';
+      updatePytestSnippet(p);
+    }
+
+    function readThresholds() {
+      return {
+        min_faithfulness: parseFloat(document.getElementById('th-faith').value),
+        max_hallucination: parseFloat(document.getElementById('th-halluc').value),
+        min_context_recall: parseFloat(document.getElementById('th-recall').value),
+        min_context_precision: parseFloat(document.getElementById('th-prec').value),
+        min_answer_relevance: 0.60
+      };
+    }
+
+    async function evaluateSingleCase() {
+      const question = document.getElementById('in-question').value.trim();
+      const rawCtx = document.getElementById('in-contexts').value.trim();
+      const contexts = rawCtx ? rawCtx.split(/\n---\n|\n(?=\S)/).map(s => s.trim()).filter(Boolean) : [];
+      const actual = document.getElementById('in-actual').value.trim();
+      const expected = document.getElementById('in-expected').value.trim() || null;
+      const thresholds = readThresholds();
+
+      const evalCase = { question, retrieved_contexts: contexts, actual_output: actual, expected_output: expected };
+      updatePytestSnippet(evalCase);
+
+      const res = await fetch('/api/v1/evaluate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ case: evalCase, thresholds, use_llm_judge: false })
+      });
+      const data = await res.json();
+      renderSingleResult(data);
+    }
+
+    function renderSingleResult(r) {
+      const badge = document.getElementById('res-badge');
+      badge.innerText = r.passed ? 'PASSED' : 'FAILED';
+      badge.className = r.passed
+        ? 'px-4 py-2 rounded-xl text-sm font-extrabold font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+        : 'px-4 py-2 rounded-xl text-sm font-extrabold font-mono bg-rose-500/20 text-rose-400 border border-rose-500/40';
+
+      document.getElementById('res-diagnosis').innerText = r.root_cause_diagnosis;
+      document.getElementById('res-mode').innerText = `Engine: ${r.evaluator_mode} | Latency: ${r.evaluation_ms} ms`;
+
+      document.getElementById('m-faith').innerText = r.metrics.faithfulness.toFixed(2);
+      document.getElementById('m-halluc').innerText = r.metrics.hallucination_rate.toFixed(2);
+      document.getElementById('m-recall').innerText = r.metrics.context_recall.toFixed(2);
+      document.getElementById('m-prec').innerText = r.metrics.context_precision.toFixed(2);
+      document.getElementById('m-rel').innerText = r.metrics.answer_relevance.toFixed(2);
+      document.getElementById('res-score').innerText = `Composite: ${r.metrics.composite_score} / 100`;
+
+      const list = document.getElementById('claims-list');
+      list.innerHTML = r.claim_verdicts.map(cv => `
+        <div class="p-3 rounded-xl border ${cv.is_supported ? 'bg-emerald-950/30 border-emerald-500/30' : 'bg-rose-950/30 border-rose-500/30'}">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold font-mono ${cv.is_supported ? 'text-emerald-400' : 'text-rose-400'}">
+              ${cv.is_supported ? 'GROUNDED' : 'HALLUCINATED / UNSUPPORTED'}
+            </span>
+            <span class="text-slate-400 font-mono">Conf: ${cv.confidence}</span>
+          </div>
+          <div class="text-slate-100">"${escapeHtml(cv.claim)}"</div>
+          <div class="text-slate-400 mt-1">${escapeHtml(cv.reason)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function runPresetRegression() {
+      switchMode('suite');
+      const thresholds = readThresholds();
+      const res = await fetch('/api/v1/evaluate/preset-suite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(thresholds)
+      });
+      const data = await res.json();
+
+      document.getElementById('s-passrate').innerText = `${data.pass_rate_percent}%`;
+      document.getElementById('s-counts').innerText = `${data.passed_cases} / ${data.total_cases}`;
+      document.getElementById('s-faith').innerText = data.aggregate_metrics.faithfulness.toFixed(2);
+      document.getElementById('s-halluc').innerText = data.aggregate_metrics.hallucination_rate.toFixed(2);
+      document.getElementById('s-recall').innerText = data.aggregate_metrics.context_recall.toFixed(2);
+
+      document.getElementById('suite-tbody').innerHTML = data.results.map(r => `
+        <tr class="hover:bg-slate-800/40">
+          <td class="p-3.5 font-mono text-xs text-slate-200">${escapeHtml(r.name)}</td>
+          <td class="p-3.5">
+            <span class="px-2 py-0.5 rounded text-xs font-bold font-mono ${r.passed ? 'bg-emerald-500/20 text-emerald-400' : 'bg-rose-500/20 text-rose-400'}">
+              ${r.passed ? 'PASS' : 'FAIL'}
+            </span>
+          </td>
+          <td class="p-3.5 font-mono">${r.metrics.faithfulness.toFixed(2)}</td>
+          <td class="p-3.5 font-mono">${r.metrics.hallucination_rate.toFixed(2)}</td>
+          <td class="p-3.5 font-mono">${r.metrics.context_recall.toFixed(2)}</td>
+          <td class="p-3.5 font-mono">${r.metrics.context_precision.toFixed(2)}</td>
+          <td class="p-3.5 text-xs ${r.passed ? 'text-emerald-300' : 'text-amber-300'}">${escapeHtml(r.root_cause_diagnosis)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function updatePytestSnippet(c) {
+      const th = readThresholds();
+      document.getElementById('pytest-snippet').innerText =
+`from app.eval_sdk import assert_rag_test, EvalCase, EvalThresholds
+
+def test_rag_quality_gate():
+    assert_rag_test(
+        EvalCase(
+            question=${JSON.stringify(c.question)},
+            retrieved_contexts=${JSON.stringify(c.retrieved_contexts)},
+            actual_output=${JSON.stringify(c.actual_output)},
+            expected_output=${JSON.stringify(c.expected_output)}
+        ),
+        thresholds=EvalThresholds(min_faithfulness=${th.min_faithfulness}, max_hallucination=${th.max_hallucination}, min_context_recall=${th.min_context_recall})
+    )`;
+    }
+
+    function copyPytestCode() {
+      navigator.clipboard.writeText(document.getElementById('pytest-snippet').innerText);
+      alert('Pytest assertion copied!');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;' }[m]));
+    }
+  </script>
+</body>
+</html>
