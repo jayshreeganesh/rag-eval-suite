@@ -5,6 +5,7 @@
 [![Gemini 2.0 Flash](https://img.shields.io/badge/Hybrid%20Judge-Gemini%202.0%20Flash-4285F4.svg?logo=google)](https://ai.google.dev/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 [![Tests](https://img.shields.io/badge/pytest-10%20passed-brightgreen.svg?logo=pytest)](tests/)
+[![Render](https://img.shields.io/badge/Render-Live%20Demo-46E3B7.svg?logo=render&logoColor=white)](https://rag-eval-suite.onrender.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 A **Pytest-style Automated RAG Evaluation Suite & Scorecard Engine** that tests LLM applications before production deployment—measuring **Faithfulness, Hallucination Rate, Context Recall, Context Precision@K, and Answer Relevance**, with automated **root-cause failure diagnosis**.
@@ -60,6 +61,10 @@ def test_enterprise_refund_rag():
 ---
 
 ## 🚀 Quick Start & Tests
+
+Access the live deployment or run locally:
+- **Live Cloud Scorecard UI:** [https://rag-eval-suite.onrender.com/](https://rag-eval-suite.onrender.com/)
+- **Live Swagger API Docs:** [https://rag-eval-suite.onrender.com/docs](https://rag-eval-suite.onrender.com/docs)
 
 ```bash
 git clone https://github.com/jayshreeganesh/rag-eval-suite.git
